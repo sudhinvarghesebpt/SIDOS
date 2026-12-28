@@ -1,0 +1,17 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function user(id) { return get(/databases/$(db)/documents/users/$(id)).data; }
+    function myPatient(id) { return request.auth != null && user(id).physioId == request.auth.uid; }
+    function self(id) { return request.auth != null && request.auth.uid == id; }
+    match /users/{id} { allow read: if self(id) || (request.auth != null && resource.data.physioId == request.auth.uid); }
+    match /prescriptions/{id} {
+      allow read: if self(id) || myPatient(id);
+      allow write: if myPatient(id);
+    }
+    match /sessions/{s} {
+      allow create: if self(request.resource.data.patientId) && request.resource.data.physioId == user(request.auth.uid).physioId;
+      allow read: if request.auth != null && (resource.data.patientId == request.auth.uid || resource.data.physioId == request.auth.uid);
+    }
+  }
+}
